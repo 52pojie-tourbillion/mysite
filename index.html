@@ -3419,6 +3419,7 @@
     if (sel){ sel.value = lang; sel.setAttribute('aria-label', S.langLabel); }
     if (window.__faqRelang) window.__faqRelang();
     if (window.__statusRelang) window.__statusRelang();
+    if (window.__boardRelang) window.__boardRelang();
     try { localStorage.setItem('moyu-lang', lang); } catch (e) {}
   }
   window.__setLang = apply;
@@ -3838,6 +3839,10 @@
       });
   }
   function setStatus(t){ if (statusEl) statusEl.textContent = t; }
+  /* Language switch: board chrome (reply buttons, placeholders) is baked
+     into rendered HTML, and render() skips unchanged message JSON — so
+     force one re-render on relang or the buttons stay in the old language. */
+  window.__boardRelang = function(){ lastJSON = ''; load(); };
   function postJSON(url, body){
     return fetch(url, { method: 'POST', headers: headers(), body: JSON.stringify(body) })
       .then(function(r){ return r.json().then(function(d){ return { ok: r.ok, status: r.status, data: d }; }).catch(function(){ return { ok: r.ok, status: r.status, data: null }; }); });
