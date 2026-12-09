@@ -4179,18 +4179,52 @@
 <script>
 /* #19 motion: reveal + tagline word reveal + nav scrollspy (Worker B) */
 (function(){
+  try {
   var reduced = false;
   try { reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch(e){}
   document.documentElement.classList.add('js-rv');
-  /* section reveal, once */
+  /* section reveal, once — robust: IO is an enhancement, never the only path.
+     (Fix2: threshold 0.12 could never fire for sections taller than ~8x the
+     viewport, e.g. join-steps at ~9852px on a 740px phone = max ratio 0.075,
+     leaving a ~10k px black void. Now: threshold 0 + rootMargin, plus
+     scroll/resize/load checks and a timed sweep as fallbacks.) */
   var revs = document.querySelectorAll('.reveal');
+  function revealEl(el){ if (el && !el.classList.contains('in')) el.classList.add('in'); }
+  function pendingReveals(){ var n = 0; revs.forEach(function(el){ if (!el.classList.contains('in')) n++; }); return n; }
+  function checkVisible(){
+    var vh = window.innerHeight || document.documentElement.clientHeight;
+    revs.forEach(function(el){
+      if (el.classList.contains('in')) return;
+      var r = el.getBoundingClientRect();
+      if (r.top < vh * 0.92 && r.bottom > 0) revealEl(el);
+    });
+    var ts = document.getElementById('tagline');
+    if (ts && !ts.classList.contains('in')){
+      var tr = ts.getBoundingClientRect();
+      if (tr.top < vh * 0.9 && tr.bottom > 0) ts.classList.add('in');
+    }
+  }
   if (reduced || !('IntersectionObserver' in window)){
-    for (var i = 0; i < revs.length; i++) revs[i].classList.add('in');
+    revs.forEach(revealEl);
   } else {
     var rio = new IntersectionObserver(function(es){
-      es.forEach(function(en){ if (en.isIntersecting){ en.target.classList.add('in'); rio.unobserve(en.target); } });
-    }, { threshold: 0.12 });
+      es.forEach(function(en){ if (en.isIntersecting){ revealEl(en.target); rio.unobserve(en.target); } });
+    }, { threshold: 0, rootMargin: '0px 0px -8% 0px' });
     revs.forEach(function(el){ rio.observe(el); });
+    /* fallbacks so content can never stay invisible */
+    var ticking = false;
+    function onScrollResize(){
+      if (ticking) return; ticking = true;
+      requestAnimationFrame(function(){ ticking = false; checkVisible(); });
+    }
+    window.addEventListener('scroll', onScrollResize, { passive: true });
+    window.addEventListener('resize', onScrollResize);
+    window.addEventListener('load', checkVisible);
+    window.addEventListener('hashchange', function(){ setTimeout(checkVisible, 60); });
+    checkVisible();
+    setTimeout(checkVisible, 1200);
+    var sweep = setInterval(function(){ checkVisible(); if (pendingReveals() === 0) clearInterval(sweep); }, 600);
+    setTimeout(function(){ clearInterval(sweep); }, 30000);
   }
   /* tagline word-by-word reveal */
   var tagSec = document.getElementById('tagline');
@@ -4233,7 +4267,7 @@
     else {
       var tio = new IntersectionObserver(function(es){
         es.forEach(function(en){ if (en.isIntersecting){ tagSec.classList.add('in'); tio.disconnect(); } });
-      }, { threshold: 0.35 });
+      }, { threshold: 0.15, rootMargin: '0px 0px -8% 0px' });
       tio.observe(tagSec);
     }
   }
@@ -4256,6 +4290,12 @@
       es.forEach(function(en){ if (en.isIntersecting){ currentId = en.target.id; applyCurrent(); } });
     }, { rootMargin: '-40% 0px -55% 0px' });
     spySecs.forEach(function(el){ sio.observe(el); });
+  }
+  } catch(e){
+    /* never let a motion error hide content */
+    document.documentElement.classList.remove('js-rv');
+    document.querySelectorAll('.reveal').forEach(function(el){ el.classList.add('in'); });
+    var ts2 = document.getElementById('tagline'); if (ts2) ts2.classList.add('in');
   }
 })();
 </script>
